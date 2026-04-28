@@ -1,65 +1,146 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
+import { Building2, ChevronRight } from 'lucide-react';
+import { formsData } from '@/data/forms';
+import { Logo } from '@/components/Logo';
+
+type Unit = {
+  id: string;
+  name: string;
+  description?: string;
+};
+
+export default function WelcomePage() {
+  const router = useRouter();
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchUnits() {
+      try {
+        // Map database names to our formsData slugs
+        const UNIT_MAP: Record<string, string> = {
+          'Minor Injuries Unit (MIU)': 'miu',
+          'Outpatients Department (OPD)': 'opd',
+          'Endoscopy Unit': 'endoscopy',
+          'Day Care / Surgical Unit': 'daycare',
+          'Step Down Unit (SDU)': 'sdu'
+        };
+
+        const { data, error } = await supabase.from('units').select('*');
+        
+        if (data && data.length > 0) {
+          // Map DB units back to UI units using the slug
+          const dbUnits = data.map(dbUnit => {
+            const slug = UNIT_MAP[dbUnit.name];
+            const formInfo = formsData[slug];
+            return {
+              id: slug || dbUnit.id, // Use slug for navigation
+              name: dbUnit.name,
+              description: formInfo ? formInfo.description : undefined
+            };
+          }).filter(u => u.id && formsData[u.id]); // Only keep units we have forms for
+          
+          // Sort them
+          setUnits(dbUnits.sort((a, b) => a.name.localeCompare(b.name)));
+        } else {
+          // Fallback to our hardcoded units
+          const hardcodedUnits = Object.values(formsData).map(form => ({
+            id: form.id,
+            name: form.name,
+            description: form.description
+          }));
+          setUnits(hardcodedUnits);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchUnits();
+  }, []);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <div className="min-h-screen bg-primary flex flex-col items-center p-6 pt-16 relative overflow-hidden">
+      
+      {/* Doodle Background */}
+      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+        <div className="absolute inset-0 bg-[url('/bg-doodle.png')] bg-cover bg-center opacity-40 mix-blend-soft-light scale-110"></div>
+        <div className="absolute inset-0 backdrop-blur-[3px] bg-primary/20"></div>
+      </div>
+
+      <div className="w-full max-w-md space-y-8 mt-4 z-10 relative">
+        
+        {/* Header */}
+        <div className="text-center flex flex-col items-center space-y-6">
+          <Logo className="scale-125 mb-4" />
+          <h1 className="text-3xl font-bold text-white tracking-tight">
+            Patient Experience
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-teal-100">
+            Your feedback helps us provide better care. Please select the unit you visited.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* Unit Selection */}
+        <div className="mt-10">
+          <h2 className="text-sm font-semibold text-teal-100 uppercase tracking-wider mb-4 px-1">
+            Select a Unit
+          </h2>
+          
+          {loading ? (
+            <div className="space-y-3 animate-pulse">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="h-16 bg-teal-700 rounded-xl"></div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {units.map((unit) => (
+                <button
+                  key={unit.id}
+                  onClick={() => router.push(`/feedback/${unit.id}`)}
+                  className="w-full flex items-center justify-between p-4 bg-white rounded-xl shadow-sm border border-slate-100 hover:border-primary hover:shadow-md transition-all group"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-full bg-teal-50 flex items-center justify-center group-hover:bg-primary/10 transition-colors">
+                      <Building2 className="w-5 h-5 text-primary" />
+                    </div>
+                    <span className="font-medium text-slate-700 group-hover:text-primary transition-colors">
+                      {unit.name}
+                    </span>
+                  </div>
+                  <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-primary transition-colors" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      </main>
+
+        <div className="text-center pt-8 space-y-6">
+          <p className="text-xs text-teal-200">
+            Secure, confidential, and taking only 2 minutes.
+          </p>
+          
+          {/* External Patient Link */}
+          <div className="flex justify-center pb-2">
+            <a 
+              href="https://cmph.ie/" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="text-sm font-medium text-white hover:text-teal-200 underline underline-offset-4 transition-colors"
+            >
+              Visit CMPH Main Website
+            </a>
+          </div>
+        </div>
+
+      </div>
     </div>
   );
 }
