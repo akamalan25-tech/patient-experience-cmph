@@ -39,7 +39,7 @@ export default function StaffInbox() {
         .order('created_at', { ascending: false });
 
       if (responsesData) {
-        setResponses(responsesData);
+        setResponses(responsesData as unknown as Response[]);
       }
       setLoading(false);
     }
